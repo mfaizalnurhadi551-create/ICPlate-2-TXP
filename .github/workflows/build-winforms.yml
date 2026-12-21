@@ -1,0 +1,40 @@
+name: Build WinForms EXE & Installer (Server 2008 R2 Ready)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-winforms:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Compile WinForms EXE (No OpenGL / No Mesa3D / Built-in csc.exe)
+        shell: pwsh
+        run: |
+          mkdir dist -Force | Out-Null
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /target:winexe /optimize+ /platform:anycpu /out:dist\icplate2-xt-qc.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll Program.cs
+
+      - name: Build Inno Setup Installer
+        shell: pwsh
+        run: |
+          if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+
+      - name: Upload Portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: iCPlate2-XT-QC-WinForms-Portable
+          path: dist/icplate2-xt-qc.exe
+
+      - name: Upload Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: iCPlate2-XT-QC-WinForms-Installer
+          path: dist/*Setup*.exe
