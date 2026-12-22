@@ -178,7 +178,7 @@ namespace ICPlate2XTQC
                 double v;
                 if (double.TryParse(m.Value, NumberStyles.Any, CultureInfo.InvariantCulture, out v))
                 {
-                    if (v >= 0.0 && v <= 100.0) return Math.Round(v, 1);
+                    if (v >= 0.0 && v <= 100.0) return Math.Round(v, 2);
                 }
             }
             return null;
@@ -994,9 +994,10 @@ namespace ICPlate2XTQC
                 if (raw != null && double.TryParse(raw.ToString().Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out v))
                 {
                     if (v >= 0 && v <= 100)
-                        job.profiles[editProfIdx].targets[profCh][Consts.PROFILE_STEPS[e.RowIndex].ToString()] = v;
+                        job.profiles[editProfIdx].targets[profCh][Consts.PROFILE_STEPS[e.RowIndex].ToString()] = Math.Round(v, 2);
                         SaveGlobalProfiles();
                         MarkDirty();
+                        this.BeginInvoke(new Action(delegate { RefreshProfiles(); }));
                 }
             };
 
@@ -1568,7 +1569,7 @@ namespace ICPlate2XTQC
             foreach (int p in Consts.PATCHES)
             {
                 double tgt = prof.GetTarget(activeCh, p);
-                string tLbl = (Array.IndexOf(Consts.PROFILE_STEPS, p) >= 0 ? "" : "~") + tgt.ToString("0.0") + "%";
+                string tLbl = (Array.IndexOf(Consts.PROFILE_STEPS, p) >= 0 ? "" : "~") + tgt.ToString("0.00", CultureInfo.InvariantCulture) + "%";
                 double val;
                 string vStr = "", dStr = "—";
                 Color cellBg = surface;
@@ -1578,11 +1579,11 @@ namespace ICPlate2XTQC
                 bool boldDelta = false;
                 if (map.TryGetValue(p.ToString(), out val))
                 {
-                    vStr = val.ToString("0.0");
+                    vStr = val.ToString("0.00", CultureInfo.InvariantCulture);
                     double dev = val - tgt;
                     double gain = (settings.hqGain >= 0.1) ? settings.hqGain : 1.0;
                     double hqCorr = settings.hqInvert ? (dev / gain) : (-dev / gain);
-                    dStr = hqCorr.ToString("+0.00;-0.00;0.00") + "%";
+                    dStr = hqCorr.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture) + "%";
                     double abs = Math.Abs(dev);
                     if (abs <= prof.passTol)
                     {
@@ -1716,7 +1717,7 @@ namespace ICPlate2XTQC
                 double val;
                 if (double.TryParse(s.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out val) && val >= 0 && val <= 100)
                 {
-                    double rounded = Math.Round(val, 1);
+                    double rounded = Math.Round(val, 2);
                     map[p.ToString()] = rounded;
                     PlayScanBeep(activeCh, p, rounded, map.Count);
                 }
@@ -1779,11 +1780,11 @@ namespace ICPlate2XTQC
             {
                 var row = new object[2 + job.variants.Count];
                 row[0] = p.ToString() + "%";
-                row[1] = prof.GetTarget(cmpCh, p).ToString("0.0") + "%";
+                row[1] = prof.GetTarget(cmpCh, p).ToString("0.00", CultureInfo.InvariantCulture) + "%";
                 for (int i = 0; i < job.variants.Count; i++)
                 {
                     double val;
-                    row[2 + i] = job.variants[i].values[cmpCh].TryGetValue(p.ToString(), out val) ? val.ToString("0.0") + "%" : "—";
+                    row[2 + i] = job.variants[i].values[cmpCh].TryGetValue(p.ToString(), out val) ? val.ToString("0.00", CultureInfo.InvariantCulture) + "%" : "—";
                 }
                 dgvCompare.Rows.Add(row);
             }
@@ -1838,7 +1839,7 @@ namespace ICPlate2XTQC
             {
                 double val;
                 ep.targets[profCh].TryGetValue(p.ToString(), out val);
-                dgvProfTargets.Rows.Add(profCh + " • Strip " + p + "%", val.ToString("0.0"));
+                dgvProfTargets.Rows.Add(profCh + " • Strip " + p + "%", val.ToString("0.00", CultureInfo.InvariantCulture));
             }
             suppressGridEvents = false;
         }
@@ -1940,12 +1941,12 @@ namespace ICPlate2XTQC
             double tgt = prof.GetTarget(activeCh, targetPatch);
             var rnd = new Random();
             double val = Math.Max(0, Math.Min(100, tgt + (rnd.NextDouble() - 0.45) * 4.8));
-            double rval = Math.Round(val, 1);
+            double rval = Math.Round(val, 2);
             map[targetPatch.ToString()] = rval;
             PlayScanBeep(activeCh, targetPatch, rval, map.Count);
             MarkDirty();
             activePatchIdx = Math.Min(activePatchIdx + 1, Consts.PATCHES.Length - 1);
-            SetStatus(T("Simulasi: ", "Simulated: ") + activeCh + " " + targetPatch + "% = " + val.ToString("0.0") + "%");
+            SetStatus(T("Simulasi: ", "Simulated: ") + activeCh + " " + targetPatch + "% = " + val.ToString("0.00", CultureInfo.InvariantCulture) + "%");
             RefreshMeasure();
         }
 
@@ -2341,7 +2342,7 @@ namespace ICPlate2XTQC
                             PlayScanBeep(activeCh, p, dv.Value, map.Count);
                             MarkDirty();
                             activePatchIdx = Math.Min(activePatchIdx + 1, Consts.PATCHES.Length - 1);
-                            SetStatus(T("Serial masuk: ", "Serial received: ") + activeCh + " " + p + "% = " + dv.Value.ToString("0.0") + "%");
+                            SetStatus(T("Serial masuk: ", "Serial received: ") + activeCh + " " + p + "% = " + dv.Value.ToString("0.00", CultureInfo.InvariantCulture) + "%");
                             RefreshMeasure();
                         }
                     }
