@@ -1707,9 +1707,11 @@ namespace ICPlate2XTQC
             {
                 double val;
                 if (double.TryParse(s.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out val) && val >= 0 && val <= 100)
+                {
                     double rounded = Math.Round(val, 1);
                     map[p.ToString()] = rounded;
                     PlayScanBeep(activeCh, p, rounded, map.Count);
+                }
             }
             MarkDirty();
             activePatchIdx = Math.Min(editedIdx + 1, Consts.PATCHES.Length - 1);
