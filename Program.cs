@@ -645,7 +645,7 @@ namespace ICPlate2XTQC
         {
             this.Text = "iCPlate2 XT QC Logger";
             this.Size = new Size(1280, 780);
-            this.MinimumSize = new Size(1024, 650);
+            this.MinimumSize = new Size(820, 560);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Font = new Font("Segoe UI", 9f);
             this.FormClosing += MainForm_FormClosing;
@@ -803,10 +803,10 @@ namespace ICPlate2XTQC
             };
             split.Panel1.Controls.Add(dgvMeasure);
 
-            var rightOpts = new Panel { Dock = DockStyle.Top, Height = 30 };
-            chkSingleTarget = new CheckBox { Text = "Garis Target", Checked = true, Location = new Point(8, 6), AutoSize = true };
-            chkSingleAllCmyk = new CheckBox { Text = "Semua CMYK", Checked = false, Location = new Point(120, 6), AutoSize = true };
-            chkSingleDev = new CheckBox { Text = "Mode Deviasi Δ", Checked = false, Location = new Point(236, 6), AutoSize = true };
+            var rightOpts = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(4, 3, 4, 3) };
+            chkSingleTarget = new CheckBox { Text = "Garis Target", Checked = true, AutoSize = true, Margin = new Padding(4, 4, 12, 4) };
+            chkSingleAllCmyk = new CheckBox { Text = "Semua CMYK", Checked = false, AutoSize = true, Margin = new Padding(4, 4, 12, 4) };
+            chkSingleDev = new CheckBox { Text = "Mode Deviasi Δ", Checked = false, AutoSize = true, Margin = new Padding(4, 4, 12, 4) };
             chkSingleTarget.CheckedChanged += delegate { RenderMeasureChart(); };
             chkSingleAllCmyk.CheckedChanged += delegate { RenderMeasureChart(); };
             chkSingleDev.CheckedChanged += delegate { RenderMeasureChart(); };
@@ -848,21 +848,22 @@ namespace ICPlate2XTQC
             };
             split.Panel1.Controls.Add(dgvCompare);
 
-            var top = new Panel { Dock = DockStyle.Top, Height = 64 };
-            lblCmpCh = new Label { Text = "Channel:", Location = new Point(8, 10), AutoSize = true };
-            cmbCmpCh = new ComboBox { Location = new Point(66, 7), Width = 60, DropDownStyle = ComboBoxStyle.DropDownList };
+            var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(6, 5, 6, 4) };
+            lblCmpCh = new Label { Text = "Channel:", AutoSize = true, Margin = new Padding(2, 6, 2, 4) };
+            cmbCmpCh = new ComboBox { Width = 58, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 3, 10, 4) };
             cmbCmpCh.Items.AddRange(Consts.CHANNELS);
             cmbCmpCh.SelectedIndex = 0;
-            chkCmpTarget = new CheckBox { Text = "Garis Target", Checked = true, Location = new Point(140, 9), AutoSize = true };
-            chkCmpDev = new CheckBox { Text = "Mode Deviasi Δ", Checked = false, Location = new Point(250, 9), AutoSize = true };
+            chkCmpTarget = new CheckBox { Text = "Garis Target", Checked = true, AutoSize = true, Margin = new Padding(2, 5, 10, 4) };
+            chkCmpDev = new CheckBox { Text = "Mode Deviasi Δ", Checked = false, AutoSize = true, Margin = new Padding(2, 5, 10, 4) };
             cmbCmpCh.SelectedIndexChanged += delegate { cmpCh = cmbCmpCh.SelectedItem.ToString(); RefreshCompare(); };
             chkCmpTarget.CheckedChanged += delegate { RefreshCompare(); };
             chkCmpDev.CheckedChanged += delegate { RefreshCompare(); };
-            flpCmpToggles = new FlowLayoutPanel { Location = new Point(8, 34), Size = new Size(720, 26), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, WrapContents = false, AutoScroll = true };
-            top.Controls.AddRange(new Control[] { lblCmpCh, cmbCmpCh, chkCmpTarget, chkCmpDev, flpCmpToggles });
+            flpCmpToggles = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(6, 0, 6, 4) };
+            top.Controls.AddRange(new Control[] { lblCmpCh, cmbCmpCh, chkCmpTarget, chkCmpDev });
 
             chartCompare = new LineChartPanel { Dock = DockStyle.Fill, Title = "Perbandingan Kurva" };
             split.Panel2.Controls.Add(chartCompare);
+            split.Panel2.Controls.Add(flpCmpToggles);
             split.Panel2.Controls.Add(top);
             page.Controls.Add(split);
             return page;
@@ -994,10 +995,12 @@ namespace ICPlate2XTQC
                 if (raw != null && double.TryParse(raw.ToString().Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out v))
                 {
                     if (v >= 0 && v <= 100)
+                    {
                         job.profiles[editProfIdx].targets[profCh][Consts.PROFILE_STEPS[e.RowIndex].ToString()] = Math.Round(v, 2);
                         SaveGlobalProfiles();
                         MarkDirty();
                         this.BeginInvoke(new Action(delegate { RefreshProfiles(); }));
+                    }
                 }
             };
 
@@ -1010,10 +1013,12 @@ namespace ICPlate2XTQC
         private TabPage BuildSummaryTab()
         {
             var page = new TabPage("Summary Rekap");
-            var top = new Panel { Dock = DockStyle.Top, Height = 88 };
-            btnImp = new Button { Text = "Import Banyak File (.icpjob.json)", Location = new Point(8, 8), Size = new Size(215, 28), BackColor = Color.FromArgb(8, 145, 178), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent" };
-            btnAddCur = new Button { Text = "+ Masukkan Job Aktif", Location = new Point(230, 8), Size = new Size(155, 28) };
-            btnClrSum = new Button { Text = "Kosongkan Rekap", Location = new Point(392, 8), Size = new Size(125, 28) };
+            var top = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(4) };
+            var sumRow1 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+            var sumRow2 = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+            btnImp = new Button { Text = "Import Banyak File (.icpjob.json)", Size = new Size(215, 28), BackColor = Color.FromArgb(8, 145, 178), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent", Margin = new Padding(4, 4, 6, 4) };
+            btnAddCur = new Button { Text = "+ Masukkan Job Aktif", Size = new Size(155, 28), Margin = new Padding(0, 4, 6, 4) };
+            btnClrSum = new Button { Text = "Kosongkan Rekap", Size = new Size(125, 28), Margin = new Padding(0, 4, 6, 4) };
             btnImp.Click += delegate { ImportSummaryFiles(); };
             btnAddCur.Click += delegate
             {
@@ -1032,16 +1037,16 @@ namespace ICPlate2XTQC
                 }
             };
 
-            rbYear = new RadioButton { Text = "1 Tahun", Checked = true, Location = new Point(8, 44), AutoSize = true };
-            rbMonth = new RadioButton { Text = "1 Bulan", Location = new Point(84, 44), AutoSize = true };
-            rbRange = new RadioButton { Text = "Rentang Tanggal", Location = new Point(156, 44), AutoSize = true };
-            numSumYear = new NumericUpDown { Location = new Point(282, 42), Width = 68, Minimum = 2000, Maximum = 2100, Value = DateTime.Today.Year };
-            cmbSumMonth = new ComboBox { Location = new Point(358, 42), Width = 66, DropDownStyle = ComboBoxStyle.DropDownList };
+            rbYear = new RadioButton { Text = "1 Tahun", Checked = true, AutoSize = true, Margin = new Padding(4, 6, 8, 4) };
+            rbMonth = new RadioButton { Text = "1 Bulan", AutoSize = true, Margin = new Padding(4, 6, 8, 4) };
+            rbRange = new RadioButton { Text = "Rentang Tanggal", AutoSize = true, Margin = new Padding(4, 6, 12, 4) };
+            numSumYear = new NumericUpDown { Width = 68, Minimum = 2000, Maximum = 2100, Value = DateTime.Today.Year, Margin = new Padding(2, 4, 6, 4) };
+            cmbSumMonth = new ComboBox { Width = 66, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 4, 6, 4) };
             cmbSumMonth.Items.AddRange(Consts.MONTHS_SHORT_ID);
             cmbSumMonth.SelectedIndex = DateTime.Today.Month - 1;
-            dtpSumStart = new DateTimePicker { Location = new Point(282, 42), Width = 100, Format = DateTimePickerFormat.Short, Visible = false };
-            dtpSumEnd = new DateTimePicker { Location = new Point(392, 42), Width = 100, Format = DateTimePickerFormat.Short, Visible = false };
-            cmbSumCh = new ComboBox { Location = new Point(506, 42), Width = 110, DropDownStyle = ComboBoxStyle.DropDownList };
+            dtpSumStart = new DateTimePicker { Width = 100, Format = DateTimePickerFormat.Short, Visible = false, Margin = new Padding(2, 4, 6, 4) };
+            dtpSumEnd = new DateTimePicker { Width = 100, Format = DateTimePickerFormat.Short, Visible = false, Margin = new Padding(2, 4, 10, 4) };
+            cmbSumCh = new ComboBox { Width = 110, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 4, 6, 4) };
             cmbSumCh.Items.AddRange(new object[] { "Semua CMYK", "C", "M", "Y", "K" });
             cmbSumCh.SelectedIndex = 0;
 
@@ -1056,8 +1061,12 @@ namespace ICPlate2XTQC
                 RefreshSummary();
             };
 
-            lblSumKpi = new Label { Text = "", Location = new Point(8, 67), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(5, 150, 105) };
-            top.Controls.AddRange(new Control[] { btnImp, btnAddCur, btnClrSum, rbYear, rbMonth, rbRange, numSumYear, cmbSumMonth, dtpSumStart, dtpSumEnd, cmbSumCh, lblSumKpi });
+            lblSumKpi = new Label { Text = "", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6, 2, 4, 4), Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(5, 150, 105) };
+            sumRow1.Controls.AddRange(new Control[] { btnImp, btnAddCur, btnClrSum });
+            sumRow2.Controls.AddRange(new Control[] { rbYear, rbMonth, rbRange, numSumYear, cmbSumMonth, dtpSumStart, dtpSumEnd, cmbSumCh });
+            top.Controls.Add(lblSumKpi);
+            top.Controls.Add(sumRow2);
+            top.Controls.Add(sumRow1);
 
             var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 260 };
             chartSummary = new BarChartPanel { Dock = DockStyle.Fill, Title = "Tren % PASS" };
@@ -1090,21 +1099,24 @@ namespace ICPlate2XTQC
         private TabPage BuildSerialTab()
         {
             var page = new TabPage("Port Serial (RS-232)");
-            var top = new Panel { Dock = DockStyle.Top, Height = 72 };
-            btnRefPorts = new Button { Text = "Refresh COM", Location = new Point(10, 12), Size = new Size(98, 28) };
-            cmbPorts = new ComboBox { Location = new Point(116, 14), Width = 120, DropDownStyle = ComboBoxStyle.DropDownList };
-            lblBaud = new Label { Text = "Baud:", Location = new Point(248, 17), AutoSize = true };
-            cmbBaud = new ComboBox { Location = new Point(288, 14), Width = 88, DropDownStyle = ComboBoxStyle.DropDownList };
+            var top = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6) };
+            var serRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+            btnRefPorts = new Button { Text = "Refresh COM", Size = new Size(98, 28), Margin = new Padding(2, 4, 6, 4) };
+            cmbPorts = new ComboBox { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 6, 10, 4) };
+            lblBaud = new Label { Text = "Baud:", AutoSize = true, Margin = new Padding(2, 9, 2, 4) };
+            cmbBaud = new ComboBox { Width = 88, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 6, 10, 4) };
             cmbBaud.Items.AddRange(new object[] { "9600", "19200", "38400", "57600", "115200" });
             cmbBaud.SelectedItem = "115200";
-            btnConnect = new Button { Text = "Hubungkan", Location = new Point(388, 12), Size = new Size(98, 28), BackColor = Color.FromArgb(5, 150, 105), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent" };
-            btnDisconnect = new Button { Text = "Putuskan", Location = new Point(494, 12), Size = new Size(98, 28), Enabled = false };
-            lblExportDir = new Label { Text = "", Location = new Point(10, 48), AutoSize = true, ForeColor = Color.DimGray, Tag = "muted" };
+            btnConnect = new Button { Text = "Hubungkan", Size = new Size(98, 28), BackColor = Color.FromArgb(5, 150, 105), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent", Margin = new Padding(2, 4, 6, 4) };
+            btnDisconnect = new Button { Text = "Putuskan", Size = new Size(98, 28), Enabled = false, Margin = new Padding(2, 4, 6, 4) };
+            lblExportDir = new Label { Text = "", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4, 2, 4, 4), ForeColor = Color.DimGray, Tag = "muted" };
 
             btnRefPorts.Click += delegate { RefreshPorts(); };
             btnConnect.Click += delegate { ConnectSerial(); };
             btnDisconnect.Click += delegate { DisconnectSerial(); };
-            top.Controls.AddRange(new Control[] { btnRefPorts, cmbPorts, lblBaud, cmbBaud, btnConnect, btnDisconnect, lblExportDir });
+            serRow.Controls.AddRange(new Control[] { btnRefPorts, cmbPorts, lblBaud, cmbBaud, btnConnect, btnDisconnect });
+            top.Controls.Add(lblExportDir);
+            top.Controls.Add(serRow);
 
             txtSerialLog = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = Color.FromArgb(15, 23, 42), ForeColor = Color.FromArgb(167, 243, 208), Font = new Font("Consolas", 9f), Tag = "console" };
             page.Controls.Add(txtSerialLog);
@@ -1205,7 +1217,20 @@ namespace ICPlate2XTQC
                 settings.Save();
             };
 
-            page.Controls.AddRange(new Control[] { grpLang, grpTheme, grpHqRip, chkSoundEnabled, lblSettingsNote });
+            var setFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(10) };
+            var leftCol = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
+            grpLang.Margin = new Padding(6);
+            grpTheme.Margin = new Padding(6);
+            grpHqRip.Margin = new Padding(6);
+            chkSoundEnabled.Margin = new Padding(12, 8, 6, 4);
+            lblSettingsNote.Margin = new Padding(12, 4, 6, 12);
+            leftCol.Controls.Add(grpLang);
+            leftCol.Controls.Add(grpTheme);
+            setFlow.Controls.Add(leftCol);
+            setFlow.Controls.Add(grpHqRip);
+            setFlow.Controls.Add(chkSoundEnabled);
+            setFlow.Controls.Add(lblSettingsNote);
+            page.Controls.Add(setFlow);
             return page;
         }
 
