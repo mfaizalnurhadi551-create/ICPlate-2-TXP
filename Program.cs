@@ -18,6 +18,7 @@ namespace ICPlate2XTQC
         public string theme { get; set; }  // "light" or "dark"
         public bool hqInvert { get; set; } // true: Actual < Target -> HQ - (inverted)
         public double hqGain { get; set; } // |dActual / dHQ|, e.g. 1.0 for 1:1 response (verified ~0.97)
+        public bool soundEnabled { get; set; } // PASS/WARN/FAIL/22-complete beep
 
         public AppSettings()
         {
@@ -25,6 +26,7 @@ namespace ICPlate2XTQC
             theme = "light";
             hqInvert = true;
             hqGain = 1.0;
+            soundEnabled = true;
         }
 
         private static string SettingsPath()
@@ -562,6 +564,7 @@ namespace ICPlate2XTQC
         private JobData job = new JobData();
         private int activeVar = 0;
         private string activeCh = "C";
+        private int activePatchIdx = 0;
         private int editProfIdx = 0;
         private string profCh = "C";
         private string cmpCh = "C";
@@ -572,6 +575,8 @@ namespace ICPlate2XTQC
         private JavaScriptSerializer serializer = new JavaScriptSerializer();
         private bool suppressGridEvents = false;
         private bool suppressSettingEvents = false;
+        private bool isDirty = false;
+        private CheckBox chkSoundEnabled;
 
         private bool IsEn { get { return settings.lang == "en"; } }
         private bool IsDark { get { return settings.theme == "dark"; } }
@@ -645,13 +650,15 @@ namespace ICPlate2XTQC
             this.MinimumSize = new Size(1024, 650);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Font = new Font("Segoe UI", 9f);
-            this.FormClosing += delegate { DisconnectSerial(); };
+            this.FormClosing += MainForm_FormClosing;
 
+            LoadGlobalProfiles();
             BuildUI();
             ApplyTheme();
             ApplyLanguage();
             RefreshAll();
             RefreshPorts();
+            TryRestoreAutosave();
         }
 
         private void BuildUI()
@@ -714,12 +721,12 @@ namespace ICPlate2XTQC
             cmbMainProfile = new ComboBox { Location = new Point(x, 19), Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
             grpMeta.Controls.AddRange(new Control[] { lblMetaJob, txtJobName, lblMetaCode, txtDesignCode, lblMetaDate, dtpJobDate, lblMetaSpeed, txtSpeed, lblMetaCounter, txtCounter, lblMetaOp, txtOperator, lblMetaProf, cmbMainProfile });
 
-            txtJobName.TextChanged += delegate { job.jobName = txtJobName.Text; };
-            txtDesignCode.TextChanged += delegate { job.designCode = txtDesignCode.Text; };
-            dtpJobDate.ValueChanged += delegate { job.jobDate = dtpJobDate.Value.ToString("yyyy-MM-dd"); UpdateExportDirLabel(); };
-            txtSpeed.TextChanged += delegate { job.machineSpeed = txtSpeed.Text; };
-            txtCounter.TextChanged += delegate { job.machineCounter = txtCounter.Text; };
-            txtOperator.TextChanged += delegate { job.operatorName = txtOperator.Text; };
+            txtJobName.TextChanged += delegate { job.jobName = txtJobName.Text; if (!suppressGridEvents) MarkDirty(); };
+            txtDesignCode.TextChanged += delegate { job.designCode = txtDesignCode.Text; if (!suppressGridEvents) MarkDirty(); };
+            dtpJobDate.ValueChanged += delegate { job.jobDate = dtpJobDate.Value.ToString("yyyy-MM-dd"); UpdateExportDirLabel(); if (!suppressGridEvents) MarkDirty(); };
+            txtSpeed.TextChanged += delegate { job.machineSpeed = txtSpeed.Text; if (!suppressGridEvents) MarkDirty(); };
+            txtCounter.TextChanged += delegate { job.machineCounter = txtCounter.Text; if (!suppressGridEvents) MarkDirty(); };
+            txtOperator.TextChanged += delegate { job.operatorName = txtOperator.Text; if (!suppressGridEvents) MarkDirty(); };
             cmbMainProfile.SelectedIndexChanged += delegate
             {
                 if (suppressGridEvents || cmbMainProfile.SelectedIndex < 0) return;
@@ -788,6 +795,13 @@ namespace ICPlate2XTQC
             dgvMeasure.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Terukur %", ReadOnly = false, FillWeight = 30 });
             dgvMeasure.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "HQ RIP ±", ReadOnly = true, FillWeight = 24 });
             dgvMeasure.CellEndEdit += DgvMeasure_CellEndEdit;
+            dgvMeasure.CellClick += delegate(object sender, DataGridViewCellEventArgs e)
+            {
+                if (suppressGridEvents || e.RowIndex < 0 || e.RowIndex >= Consts.PATCHES.Length) return;
+                activePatchIdx = e.RowIndex;
+                UpdateActiveRowHighlight();
+                SetStatus(T("Posisi scan berikutnya: ", "Next scan position: ") + activeCh + " " + Consts.PATCHES[activePatchIdx] + "%");
+            };
             split.Panel1.Controls.Add(dgvMeasure);
 
             var rightOpts = new Panel { Dock = DockStyle.Top, Height = 30 };
@@ -877,6 +891,8 @@ namespace ICPlate2XTQC
                 job.profiles.Add(p);
                 editProfIdx = job.profiles.Count - 1;
                 txtNewProfName.Clear();
+                SaveGlobalProfiles();
+                MarkDirty();
                 RefreshProfiles();
             };
             leftBot.Controls.Add(txtNewProfName);
@@ -901,9 +917,9 @@ namespace ICPlate2XTQC
             btnCopyAll = new Button { Text = "Salin ke Semua CMYK", Location = new Point(136, 40), Size = new Size(150, 26) };
             btnResetLin = new Button { Text = "Reset Channel ke Linear", Location = new Point(294, 40), Size = new Size(165, 26) };
 
-            txtProfName.TextChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) job.profiles[editProfIdx].name = txtProfName.Text; };
-            numPassTol.ValueChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) job.profiles[editProfIdx].passTol = (double)numPassTol.Value; };
-            numWarnTol.ValueChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) job.profiles[editProfIdx].warnTol = (double)numWarnTol.Value; };
+            txtProfName.TextChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) { job.profiles[editProfIdx].name = txtProfName.Text; SaveGlobalProfiles(); MarkDirty(); } };
+            numPassTol.ValueChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) { job.profiles[editProfIdx].passTol = (double)numPassTol.Value; SaveGlobalProfiles(); MarkDirty(); } };
+            numWarnTol.ValueChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) { job.profiles[editProfIdx].warnTol = (double)numWarnTol.Value; SaveGlobalProfiles(); MarkDirty(); } };
             cmbProfCh.SelectedIndexChanged += delegate { if (!suppressGridEvents) { profCh = cmbProfCh.SelectedItem.ToString(); RefreshProfiles(); } };
             btnUseP.Click += delegate
             {
@@ -924,6 +940,8 @@ namespace ICPlate2XTQC
                     job.profiles.RemoveAt(editProfIdx);
                     editProfIdx = 0;
                     job.activeProfileId = job.profiles[0].id;
+                    SaveGlobalProfiles();
+                    MarkDirty();
                     RefreshProfiles();
                 }
             };
@@ -932,6 +950,8 @@ namespace ICPlate2XTQC
                 var p = job.profiles[editProfIdx];
                 var src = new Dictionary<string, double>(p.targets[profCh]);
                 foreach (string c in Consts.CHANNELS) p.targets[c] = new Dictionary<string, double>(src);
+                SaveGlobalProfiles();
+                MarkDirty();
                 SetStatus(IsEn
                     ? "Channel " + profCh + " targets copied to C, M, Y, K."
                     : "Target channel " + profCh + " disalin ke C, M, Y, K.");
@@ -939,6 +959,8 @@ namespace ICPlate2XTQC
             btnResetLin.Click += delegate
             {
                 job.profiles[editProfIdx].targets[profCh] = Consts.LinearMap();
+                SaveGlobalProfiles();
+                MarkDirty();
                 RefreshProfiles();
             };
 
@@ -965,6 +987,8 @@ namespace ICPlate2XTQC
                 {
                     if (v >= 0 && v <= 100)
                         job.profiles[editProfIdx].targets[profCh][Consts.PROFILE_STEPS[e.RowIndex].ToString()] = v;
+                        SaveGlobalProfiles();
+                        MarkDirty();
                 }
             };
 
@@ -1117,10 +1141,18 @@ namespace ICPlate2XTQC
             };
             grpHqRip.Controls.AddRange(new Control[] { rbHqInvert, rbHqNormal, lblHqGain, numHqGain, lblHqFormula });
 
+            chkSoundEnabled = new CheckBox
+            {
+                Text = "Suara Beep Scan (PASS / WARN / FAIL / Selesai 22 Titik)",
+                Location = new Point(20, 242),
+                AutoSize = true,
+                Checked = settings.soundEnabled
+            };
+
             lblSettingsNote = new Label
             {
                 Text = "",
-                Location = new Point(20, 246),
+                Location = new Point(20, 272),
                 Size = new Size(760, 48),
                 Tag = "muted"
             };
@@ -1157,8 +1189,14 @@ namespace ICPlate2XTQC
             rbHqInvert.CheckedChanged += hqChanged;
             rbHqNormal.CheckedChanged += hqChanged;
             numHqGain.ValueChanged += hqChanged;
+            chkSoundEnabled.CheckedChanged += delegate
+            {
+                if (suppressSettingEvents) return;
+                settings.soundEnabled = chkSoundEnabled.Checked;
+                settings.Save();
+            };
 
-            page.Controls.AddRange(new Control[] { grpLang, grpTheme, grpHqRip, lblSettingsNote });
+            page.Controls.AddRange(new Control[] { grpLang, grpTheme, grpHqRip, chkSoundEnabled, lblSettingsNote });
             return page;
         }
 
@@ -1367,9 +1405,16 @@ namespace ICPlate2XTQC
             rbHqNormal.Checked = !settings.hqInvert;
             numHqGain.Value = (decimal)Math.Max(0.1, Math.Min(10.0, settings.hqGain));
             UpdateHqFormulaLabel();
+            if (chkSoundEnabled != null)
+            {
+                chkSoundEnabled.Text = T(
+                    "Suara Beep Scan (PASS / WARN / FAIL / Selesai 22 Titik)",
+                    "Scan Beep Sound (PASS / WARN / FAIL / 22-Point Complete)");
+                chkSoundEnabled.Checked = settings.soundEnabled;
+            }
             lblSettingsNote.Text = T(
-                "Pengaturan bahasa, tema, dan rumus HQ RIP tersimpan otomatis di komputer ini.\nStatus PASS / WARN / FAIL ditampilkan langsung pada warna kotak kolom Terukur %.",
-                "Language, theme, and HQ RIP formula settings are saved automatically on this PC.\nPASS / WARN / FAIL status is shown directly via the Measured % cell color.");
+                "Pengaturan, profil bahan global (profiles.json), dan auto-save sesi tersimpan otomatis di komputer ini.\nStatus PASS / WARN / FAIL ditampilkan langsung pada warna kotak kolom Terukur %.",
+                "Settings, global material profiles (profiles.json), and session auto-save are stored automatically on this PC.\nPASS / WARN / FAIL status is shown directly via the Measured % cell color.");
 
             if (string.IsNullOrEmpty(lblStatusBar.Text) || lblStatusBar.Text.StartsWith("Siap") || lblStatusBar.Text.StartsWith("Ready"))
                 SetStatus(T("Siap. Pilih port COM RS-232 atau isi manual.", "Ready. Select RS-232 COM port or enter manually."));
@@ -1557,7 +1602,28 @@ namespace ICPlate2XTQC
                         boldDelta = true;
                     }
                 }
-                int r = dgvMeasure.Rows.Add(p.ToString() + "%", tLbl, vStr, dStr);
+                bool isCur = (dgvMeasure.Rows.Count == activePatchIdx);
+                string stripLbl = (isCur ? "▶ " : "") + p.ToString() + "%";
+                int r = dgvMeasure.Rows.Add(stripLbl, tLbl, vStr, dStr);
+                Color curBg = dark ? Color.FromArgb(22, 78, 99) : Color.FromArgb(207, 250, 254);
+                Color curFg = dark ? Color.FromArgb(165, 243, 252) : Color.FromArgb(14, 116, 144);
+                if (isCur)
+                {
+                    dgvMeasure.Rows[r].Cells[0].Style.BackColor = curBg;
+                    dgvMeasure.Rows[r].Cells[0].Style.ForeColor = curFg;
+                    dgvMeasure.Rows[r].Cells[0].Style.SelectionBackColor = curBg;
+                    dgvMeasure.Rows[r].Cells[0].Style.SelectionForeColor = curFg;
+                    dgvMeasure.Rows[r].Cells[0].Style.Font = new Font(dgvMeasure.Font, FontStyle.Bold);
+                    dgvMeasure.Rows[r].Cells[1].Style.BackColor = curBg;
+                    dgvMeasure.Rows[r].Cells[1].Style.SelectionBackColor = curBg;
+                    dgvMeasure.Rows[r].Cells[3].Style.BackColor = curBg;
+                    dgvMeasure.Rows[r].Cells[3].Style.SelectionBackColor = curBg;
+                    if (!map.ContainsKey(p.ToString()))
+                    {
+                        cellBg = curBg;
+                        cellSelBg = curBg;
+                    }
+                }
                 dgvMeasure.Rows[r].Cells[2].Style.BackColor = cellBg;
                 dgvMeasure.Rows[r].Cells[2].Style.ForeColor = cellFg;
                 dgvMeasure.Rows[r].Cells[2].Style.SelectionBackColor = cellSelBg;
@@ -1569,17 +1635,69 @@ namespace ICPlate2XTQC
                     dgvMeasure.Rows[r].Cells[3].Style.Font = new Font(dgvMeasure.Font, FontStyle.Bold);
                 }
             }
-            lblKpiMeasure.Text = string.Format("PASS: {0}  •  WARN: {1}  •  FAIL: {2}", passC, warnC, failC);
+            if (activePatchIdx < 0) activePatchIdx = 0;
+            if (activePatchIdx >= Consts.PATCHES.Length) activePatchIdx = Consts.PATCHES.Length - 1;
+            if (dgvMeasure.Rows.Count > activePatchIdx)
+            {
+                try
+                {
+                    dgvMeasure.CurrentCell = dgvMeasure.Rows[activePatchIdx].Cells[2];
+                    if (activePatchIdx < dgvMeasure.FirstDisplayedScrollingRowIndex || activePatchIdx >= dgvMeasure.FirstDisplayedScrollingRowIndex + Math.Max(1, dgvMeasure.DisplayedRowCount(false)))
+                    {
+                        dgvMeasure.FirstDisplayedScrollingRowIndex = Math.Max(0, activePatchIdx - 2);
+                    }
+                }
+                catch { }
+            }
+            lblKpiMeasure.Text = string.Format("PASS: {0}  •  WARN: {1}  •  FAIL: {2}  |  Scan: {3}%", passC, warnC, failC, Consts.PATCHES[activePatchIdx]);
             suppressGridEvents = false;
             RenderMeasureChart();
         }
 
+        private void UpdateActiveRowHighlight()
+        {
+            bool dark = IsDark;
+            Color surface = dark ? Color.FromArgb(30, 41, 59) : Color.White;
+            Color fg = dark ? Color.FromArgb(241, 245, 249) : Color.FromArgb(15, 23, 42);
+            Color curBg = dark ? Color.FromArgb(22, 78, 99) : Color.FromArgb(207, 250, 254);
+            Color curFg = dark ? Color.FromArgb(165, 243, 252) : Color.FromArgb(14, 116, 144);
+            var map = job.variants[activeVar].values[activeCh];
+
+            suppressGridEvents = true;
+            for (int r = 0; r < dgvMeasure.Rows.Count && r < Consts.PATCHES.Length; r++)
+            {
+                int p = Consts.PATCHES[r];
+                bool isCur = (r == activePatchIdx);
+                dgvMeasure.Rows[r].Cells[0].Value = (isCur ? "▶ " : "") + p.ToString() + "%";
+                dgvMeasure.Rows[r].Cells[0].Style.BackColor = isCur ? curBg : surface;
+                dgvMeasure.Rows[r].Cells[0].Style.ForeColor = isCur ? curFg : fg;
+                dgvMeasure.Rows[r].Cells[0].Style.SelectionBackColor = isCur ? curBg : surface;
+                dgvMeasure.Rows[r].Cells[0].Style.SelectionForeColor = isCur ? curFg : fg;
+                dgvMeasure.Rows[r].Cells[0].Style.Font = new Font(dgvMeasure.Font, isCur ? FontStyle.Bold : FontStyle.Regular);
+                dgvMeasure.Rows[r].Cells[1].Style.BackColor = isCur ? curBg : surface;
+                dgvMeasure.Rows[r].Cells[1].Style.SelectionBackColor = isCur ? curBg : surface;
+                dgvMeasure.Rows[r].Cells[3].Style.BackColor = isCur ? curBg : surface;
+                dgvMeasure.Rows[r].Cells[3].Style.SelectionBackColor = isCur ? curBg : surface;
+                if (!map.ContainsKey(p.ToString()))
+                {
+                    dgvMeasure.Rows[r].Cells[2].Style.BackColor = isCur ? curBg : surface;
+                    dgvMeasure.Rows[r].Cells[2].Style.SelectionBackColor = isCur ? curBg : surface;
+                }
+            }
+            suppressGridEvents = false;
+            string curTxt = lblKpiMeasure.Text;
+            int barIdx = curTxt.IndexOf('|');
+            string prefix = (barIdx >= 0) ? curTxt.Substring(0, barIdx).Trim() : curTxt.Trim();
+            lblKpiMeasure.Text = prefix + "  |  Scan: " + Consts.PATCHES[activePatchIdx] + "%";
+        }
+
         private void DgvMeasure_CellEndEdit(object sender, DataGridViewCellEventArgs e)
         {
-            if (suppressGridEvents || e.ColumnIndex != 2 || e.RowIndex < 0) return;
-            int p = Consts.PATCHES[e.RowIndex];
+            if (suppressGridEvents || e.ColumnIndex != 2 || e.RowIndex < 0 || e.RowIndex >= Consts.PATCHES.Length) return;
+            int editedIdx = e.RowIndex;
+            int p = Consts.PATCHES[editedIdx];
             var map = job.variants[activeVar].values[activeCh];
-            object raw = dgvMeasure.Rows[e.RowIndex].Cells[2].Value;
+            object raw = dgvMeasure.Rows[editedIdx].Cells[2].Value;
             string s = raw == null ? "" : raw.ToString().Trim();
             if (s.Length == 0)
             {
@@ -1589,14 +1707,17 @@ namespace ICPlate2XTQC
             {
                 double val;
                 if (double.TryParse(s.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out val) && val >= 0 && val <= 100)
-                    map[p.ToString()] = Math.Round(val, 1);
+                    double rounded = Math.Round(val, 1);
+                    map[p.ToString()] = rounded;
+                    PlayScanBeep(activeCh, p, rounded, map.Count);
             }
-            int nextRow = e.RowIndex + 1;
-            RefreshMeasure();
-            if (nextRow < dgvMeasure.Rows.Count)
+            MarkDirty();
+            activePatchIdx = Math.Min(editedIdx + 1, Consts.PATCHES.Length - 1);
+            // Defer RefreshMeasure until WinForms finishes committing the cell edit (fixes re-entrant SetCurrentCellAddressCore error!)
+            this.BeginInvoke(new Action(delegate
             {
-                dgvMeasure.CurrentCell = dgvMeasure.Rows[nextRow].Cells[2];
-            }
+                RefreshMeasure();
+            }));
         }
 
         private void RenderMeasureChart()
@@ -1804,12 +1925,16 @@ namespace ICPlate2XTQC
         {
             var prof = job.GetActiveProfile();
             var map = job.variants[activeVar].values[activeCh];
-            int targetPatch = Consts.PATCHES[0];
-            foreach (int p in Consts.PATCHES) { if (!map.ContainsKey(p.ToString())) { targetPatch = p; break; } }
+            if (activePatchIdx < 0 || activePatchIdx >= Consts.PATCHES.Length) activePatchIdx = 0;
+            int targetPatch = Consts.PATCHES[activePatchIdx];
             double tgt = prof.GetTarget(activeCh, targetPatch);
             var rnd = new Random();
             double val = Math.Max(0, Math.Min(100, tgt + (rnd.NextDouble() - 0.45) * 4.8));
-            map[targetPatch.ToString()] = Math.Round(val, 1);
+            double rval = Math.Round(val, 1);
+            map[targetPatch.ToString()] = rval;
+            PlayScanBeep(activeCh, targetPatch, rval, map.Count);
+            MarkDirty();
+            activePatchIdx = Math.Min(activePatchIdx + 1, Consts.PATCHES.Length - 1);
             SetStatus(T("Simulasi: ", "Simulated: ") + activeCh + " " + targetPatch + "% = " + val.ToString("0.0") + "%");
             RefreshMeasure();
         }
@@ -1817,16 +1942,17 @@ namespace ICPlate2XTQC
         private void ParsePasteLog()
         {
             var map = job.variants[activeVar].values[activeCh];
-            int idx = 0;
+            int idx = Math.Max(0, Math.Min(activePatchIdx, Consts.PATCHES.Length - 1));
             foreach (string line in txtPaste.Lines)
             {
                 double? dv = Consts.ParseDot(line);
                 if (!dv.HasValue) continue;
-                while (idx < Consts.PATCHES.Length && map.ContainsKey(Consts.PATCHES[idx].ToString())) idx++;
                 if (idx >= Consts.PATCHES.Length) break;
                 map[Consts.PATCHES[idx].ToString()] = dv.Value;
                 idx++;
             }
+            activePatchIdx = Math.Min(idx, Consts.PATCHES.Length - 1);
+            MarkDirty();
             txtPaste.Clear();
             RefreshMeasure();
             SetStatus(T("Paste Log selesai dimasukkan.", "Paste log inserted."));
@@ -1858,7 +1984,210 @@ namespace ICPlate2XTQC
             }
         }
 
-        private void SaveJobFile()
+        private string AppDataFile(string name)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "iCPlate2XTQC");
+                Directory.CreateDirectory(dir);
+                return Path.Combine(dir, name);
+            }
+            catch
+            {
+                return Path.Combine(Path.GetTempPath(), "icplate2xtqc_" + name);
+            }
+        }
+
+        private void LoadGlobalProfiles()
+        {
+            try
+            {
+                string p = AppDataFile("profiles.json");
+                if (File.Exists(p))
+                {
+                    var list = serializer.Deserialize<List<ProfileData>>(File.ReadAllText(p));
+                    if (list != null && list.Count > 0)
+                    {
+                        job.profiles = list;
+                        job.activeProfileId = list[0].id;
+                        job.EnsureValid();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void SaveGlobalProfiles()
+        {
+            try
+            {
+                job.EnsureValid();
+                File.WriteAllText(AppDataFile("profiles.json"), serializer.Serialize(job.profiles));
+            }
+            catch { }
+        }
+
+        private void MergeGlobalProfilesIntoJob(JobData targetJob)
+        {
+            try
+            {
+                string p = AppDataFile("profiles.json");
+                if (File.Exists(p))
+                {
+                    var globalList = serializer.Deserialize<List<ProfileData>>(File.ReadAllText(p));
+                    if (globalList != null && globalList.Count > 0)
+                    {
+                        var merged = new List<ProfileData>(globalList);
+                        if (targetJob.profiles != null)
+                        {
+                            foreach (ProfileData jp in targetJob.profiles)
+                            {
+                                bool exists = false;
+                                foreach (ProfileData gp in merged)
+                                {
+                                    if (gp.id == jp.id || string.Equals(gp.name, jp.name, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        exists = true;
+                                        break;
+                                    }
+                                }
+                                if (!exists) merged.Add(jp);
+                            }
+                        }
+                        targetJob.profiles = merged;
+                        targetJob.EnsureValid();
+                        File.WriteAllText(p, serializer.Serialize(merged));
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void MarkDirty()
+        {
+            isDirty = true;
+            try
+            {
+                File.WriteAllText(AppDataFile("autosave.json"), serializer.Serialize(job));
+            }
+            catch { }
+        }
+
+        private void ClearAutosave()
+        {
+            try
+            {
+                string p = AppDataFile("autosave.json");
+                if (File.Exists(p)) File.Delete(p);
+            }
+            catch { }
+        }
+
+        private void TryRestoreAutosave()
+        {
+            try
+            {
+                string p = AppDataFile("autosave.json");
+                if (!File.Exists(p)) return;
+                var loaded = serializer.Deserialize<JobData>(File.ReadAllText(p));
+                if (loaded == null) return;
+                loaded.EnsureValid();
+                int cnt = 0;
+                foreach (VariantData v in loaded.variants)
+                    foreach (string ch in Consts.CHANNELS)
+                        cnt += v.values[ch].Count;
+                bool hasMeta = !string.IsNullOrEmpty(loaded.jobName) || !string.IsNullOrEmpty(loaded.designCode);
+                if (cnt == 0 && !hasMeta) return;
+                string msg = IsEn
+                    ? "Unsaved session found (" + cnt + " points). Restore it?"
+                    : "Ditemukan sesi terakhir yang belum disimpan (" + cnt + " titik). Pulihkan sesi tersebut?";
+                if (MessageBox.Show(msg, T("Pulihkan Sesi", "Restore Session"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    MergeGlobalProfilesIntoJob(loaded);
+                    job = loaded;
+                    activeVar = 0;
+                    editProfIdx = 0;
+                    isDirty = true;
+                    RefreshAll();
+                    SetStatus(T("Sesi terakhir dipulihkan (" + cnt + " titik).", "Last session restored (" + cnt + " points)."));
+                }
+                else
+                {
+                    ClearAutosave();
+                }
+            }
+            catch { }
+        }
+
+        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (isDirty)
+            {
+                DialogResult dr = MessageBox.Show(
+                    T("Ada perubahan yang belum di-Save As Job. Simpan dulu sebelum keluar?",
+                      "There are unsaved changes. Save As Job before exiting?"),
+                    T("Belum Disimpan", "Unsaved Changes"),
+                    MessageBoxButtons.YesNoCancel,
+                    MessageBoxIcon.Warning);
+                if (dr == DialogResult.Cancel)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+                if (dr == DialogResult.Yes)
+                {
+                    if (!SaveJobFile())
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+                }
+                else
+                {
+                    ClearAutosave();
+                }
+            }
+            DisconnectSerial();
+        }
+
+        private void PlayScanBeep(string ch, int patch, double measured, int filledCount)
+        {
+            if (!settings.soundEnabled) return;
+            var prof = job.GetActiveProfile();
+            double dev = Math.Abs(measured - prof.GetTarget(ch, patch));
+            bool isFail = dev > prof.warnTol;
+            bool isWarn = !isFail && dev > prof.passTol;
+            bool isComplete = filledCount >= Consts.PATCHES.Length;
+
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    if (isComplete)
+                    {
+                        Console.Beep(880, 90);
+                        Console.Beep(1180, 180);
+                    }
+                    else if (isFail)
+                    {
+                        Console.Beep(380, 120);
+                        System.Threading.Thread.Sleep(60);
+                        Console.Beep(380, 160);
+                    }
+                    else if (isWarn)
+                    {
+                        Console.Beep(650, 140);
+                    }
+                    else
+                    {
+                        Console.Beep(950, 80);
+                    }
+                }
+                catch { }
+            });
+        }
+
+        private bool SaveJobFile()
         {
             string dir = Consts.DefaultExportDir(job.jobDate);
             string fname = Consts.SuggestFileName(job.jobName, job.designCode, "icpjob.json");
@@ -1867,9 +2196,13 @@ namespace ICPlate2XTQC
                 if (sfd.ShowDialog(this) == DialogResult.OK)
                 {
                     File.WriteAllText(sfd.FileName, serializer.Serialize(job));
+                    isDirty = false;
+                    ClearAutosave();
                     SetStatus(T("Tersimpan: ", "Saved: ") + sfd.FileName);
+                    return true;
                 }
             }
+            return false;
         }
 
         private void OpenJobFile()
@@ -1881,7 +2214,18 @@ namespace ICPlate2XTQC
                     try
                     {
                         var loaded = serializer.Deserialize<JobData>(File.ReadAllText(ofd.FileName));
-                        if (loaded != null) { loaded.EnsureValid(); job = loaded; activeVar = 0; editProfIdx = 0; RefreshAll(); SetStatus(T("Dibuka: ", "Opened: ") + ofd.FileName); }
+                        if (loaded != null)
+                        {
+                            loaded.EnsureValid();
+                            MergeGlobalProfilesIntoJob(loaded);
+                            job = loaded;
+                            activeVar = 0;
+                            editProfIdx = 0;
+                            isDirty = false;
+                            ClearAutosave();
+                            RefreshAll();
+                            SetStatus(T("Dibuka: ", "Opened: ") + ofd.FileName);
+                        }
                     }
                     catch (Exception ex) { MessageBox.Show(T("File tidak valid: ", "Invalid file: ") + ex.Message); }
                 }
@@ -1981,16 +2325,14 @@ namespace ICPlate2XTQC
                         if (dv.HasValue)
                         {
                             var map = job.variants[activeVar].values[activeCh];
-                            foreach (int p in Consts.PATCHES)
-                            {
-                                if (!map.ContainsKey(p.ToString()))
-                                {
-                                    map[p.ToString()] = dv.Value;
-                                    SetStatus(T("Serial masuk: ", "Serial received: ") + activeCh + " " + p + "% = " + dv.Value.ToString("0.0") + "%");
-                                    RefreshMeasure();
-                                    break;
-                                }
-                            }
+                            if (activePatchIdx < 0 || activePatchIdx >= Consts.PATCHES.Length) activePatchIdx = 0;
+                            int p = Consts.PATCHES[activePatchIdx];
+                            map[p.ToString()] = dv.Value;
+                            PlayScanBeep(activeCh, p, dv.Value, map.Count);
+                            MarkDirty();
+                            activePatchIdx = Math.Min(activePatchIdx + 1, Consts.PATCHES.Length - 1);
+                            SetStatus(T("Serial masuk: ", "Serial received: ") + activeCh + " " + p + "% = " + dv.Value.ToString("0.0") + "%");
+                            RefreshMeasure();
                         }
                     }
                 }));
