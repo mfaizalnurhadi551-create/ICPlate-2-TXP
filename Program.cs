@@ -701,24 +701,25 @@ namespace ICPlate2XTQC
         private TabPage BuildMeasureTab()
         {
             var page = new TabPage("Pengukuran");
-            var top = new Panel { Dock = DockStyle.Top, Height = 128, Padding = new Padding(8) };
+            var top = new Panel { Dock = DockStyle.Top, Height = 158, Padding = new Padding(8) };
 
-            grpMeta = new GroupBox { Text = "Data Job & Mesin", Location = new Point(8, 4), Size = new Size(1220, 56), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            int x = 10;
-            lblMetaJob = new Label { Text = "Nama Job:", Location = new Point(x, 22), AutoSize = true }; x += 68;
-            txtJobName = new TextBox { Location = new Point(x, 19), Width = 146 }; x += 154;
-            lblMetaCode = new Label { Text = "Kode Design:", Location = new Point(x, 22), AutoSize = true }; x += 82;
-            txtDesignCode = new TextBox { Location = new Point(x, 19), Width = 108 }; x += 116;
-            lblMetaDate = new Label { Text = "Tanggal:", Location = new Point(x, 22), AutoSize = true }; x += 56;
-            dtpJobDate = new DateTimePicker { Location = new Point(x, 19), Width = 100, Format = DateTimePickerFormat.Short }; x += 108;
-            lblMetaSpeed = new Label { Text = "Speed:", Location = new Point(x, 22), AutoSize = true }; x += 44;
-            txtSpeed = new TextBox { Location = new Point(x, 19), Width = 62 }; x += 70;
-            lblMetaCounter = new Label { Text = "Counter:", Location = new Point(x, 22), AutoSize = true }; x += 54;
-            txtCounter = new TextBox { Location = new Point(x, 19), Width = 72 }; x += 80;
-            lblMetaOp = new Label { Text = "Operator:", Location = new Point(x, 22), AutoSize = true }; x += 58;
-            txtOperator = new TextBox { Location = new Point(x, 19), Width = 92 }; x += 100;
-            lblMetaProf = new Label { Text = "Profil:", Location = new Point(x, 22), AutoSize = true }; x += 42;
-            cmbMainProfile = new ComboBox { Location = new Point(x, 19), Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+            grpMeta = new GroupBox { Text = "Data Job & Mesin", Location = new Point(8, 4), Size = new Size(1220, 84), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // Row 1 (fits cleanly even on 1024x768)
+            lblMetaJob = new Label { Text = "Nama Job:", Location = new Point(10, 22), AutoSize = true };
+            txtJobName = new TextBox { Location = new Point(84, 19), Width = 176 };
+            lblMetaCode = new Label { Text = "Kode Design:", Location = new Point(272, 22), AutoSize = true };
+            txtDesignCode = new TextBox { Location = new Point(362, 19), Width = 128 };
+            lblMetaDate = new Label { Text = "Tanggal:", Location = new Point(504, 22), AutoSize = true };
+            dtpJobDate = new DateTimePicker { Location = new Point(564, 19), Width = 108, Format = DateTimePickerFormat.Short };
+            lblMetaSpeed = new Label { Text = "Speed:", Location = new Point(686, 22), AutoSize = true };
+            txtSpeed = new TextBox { Location = new Point(738, 19), Width = 84 };
+            // Row 2
+            lblMetaCounter = new Label { Text = "Counter:", Location = new Point(10, 52), AutoSize = true };
+            txtCounter = new TextBox { Location = new Point(84, 49), Width = 120 };
+            lblMetaOp = new Label { Text = "Operator:", Location = new Point(218, 52), AutoSize = true };
+            txtOperator = new TextBox { Location = new Point(286, 49), Width = 158 };
+            lblMetaProf = new Label { Text = "Profil:", Location = new Point(460, 52), AutoSize = true };
+            cmbMainProfile = new ComboBox { Location = new Point(512, 49), Width = 230, DropDownStyle = ComboBoxStyle.DropDownList };
             grpMeta.Controls.AddRange(new Control[] { lblMetaJob, txtJobName, lblMetaCode, txtDesignCode, lblMetaDate, dtpJobDate, lblMetaSpeed, txtSpeed, lblMetaCounter, txtCounter, lblMetaOp, txtOperator, lblMetaProf, cmbMainProfile });
 
             txtJobName.TextChanged += delegate { job.jobName = txtJobName.Text; if (!suppressGridEvents) MarkDirty(); };
@@ -734,9 +735,9 @@ namespace ICPlate2XTQC
                 RefreshMeasure();
             };
 
-            btnSecond = new Button { Text = "+ Create 2nd Reading", Location = new Point(8, 66), Size = new Size(146, 26), BackColor = Color.FromArgb(8, 145, 178), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent" };
-            btnRename = new Button { Text = "Ganti Nama", Location = new Point(160, 66), Size = new Size(92, 26) };
-            flpVariants = new FlowLayoutPanel { Location = new Point(258, 64), Size = new Size(962, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, WrapContents = false, AutoScroll = true };
+            btnSecond = new Button { Text = "+ Create 2nd Reading", Location = new Point(8, 95), Size = new Size(146, 26), BackColor = Color.FromArgb(8, 145, 178), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Tag = "accent" };
+            btnRename = new Button { Text = "Ganti Nama", Location = new Point(160, 95), Size = new Size(92, 26) };
+            flpVariants = new FlowLayoutPanel { Location = new Point(258, 93), Size = new Size(962, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, WrapContents = false, AutoScroll = true };
             btnSecond.Click += delegate
             {
                 string prefix = IsEn ? "Shot " : "Tembakan ";
@@ -752,16 +753,16 @@ namespace ICPlate2XTQC
             for (int i = 0; i < 4; i++)
             {
                 string ch = Consts.CHANNELS[i];
-                var b = new Button { Text = ch + " (0/22)", Location = new Point(cx, 97), Size = new Size(76, 26), FlatStyle = FlatStyle.Flat, Tag = "channel" };
+                var b = new Button { Text = ch + " (0/22)", Location = new Point(cx, 126), Size = new Size(76, 26), FlatStyle = FlatStyle.Flat, Tag = "channel" };
                 string cap = ch;
                 b.Click += delegate { activeCh = cap; RefreshMeasure(); };
                 chButtons[i] = b;
                 top.Controls.Add(b);
                 cx += 80;
             }
-            btnSim = new Button { Text = "Simulasi 1 Titik", Location = new Point(cx + 8, 97), Size = new Size(116, 26) };
-            btnClrCh = new Button { Text = "Kosongkan Channel", Location = new Point(cx + 130, 97), Size = new Size(128, 26) };
-            lblKpiMeasure = new Label { Text = "", Location = new Point(cx + 268, 102), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(5, 150, 105) };
+            btnSim = new Button { Text = "Simulasi 1 Titik", Location = new Point(cx + 8, 126), Size = new Size(116, 26) };
+            btnClrCh = new Button { Text = "Kosongkan Channel", Location = new Point(cx + 130, 126), Size = new Size(128, 26) };
+            lblKpiMeasure = new Label { Text = "", Location = new Point(cx + 268, 131), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = Color.FromArgb(5, 150, 105) };
             btnSim.Click += delegate { SimulateOnePoint(); };
             btnClrCh.Click += delegate
             {
