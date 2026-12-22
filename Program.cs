@@ -423,15 +423,13 @@ namespace ICPlate2XTQC
                 }
                 g.DrawRectangle(axisPen, ml, mt, pw, ph);
 
-                for (int i = 0; i < Consts.PATCHES.Length; i++)
+                for (int xv = 0; xv <= 100; xv += 10)
                 {
-                    float px = ml + (float)i / (Consts.PATCHES.Length - 1) * pw;
-                    if (i % 2 == 0 || i == Consts.PATCHES.Length - 1)
-                    {
-                        string xl = Consts.PATCHES[i].ToString();
-                        SizeF sz = g.MeasureString(xl, lf);
-                        g.DrawString(xl, lf, lbr, px - sz.Width / 2, mt + ph + 4);
-                    }
+                    float px = ml + (float)xv / 100f * pw;
+                    if (xv > 0 && xv < 100) g.DrawLine(gridPen, px, mt, px, mt + ph);
+                    string xl = xv.ToString() + "%";
+                    SizeF sz = g.MeasureString(xl, lf);
+                    g.DrawString(xl, lf, lbr, px - sz.Width / 2, mt + ph + 4);
                 }
             }
 
@@ -447,7 +445,7 @@ namespace ICPlate2XTQC
                         double? vv = s.Values[i];
                         if (!vv.HasValue) { prev = null; continue; }
                         double clamped = Math.Max(yMin, Math.Min(yMax, vv.Value));
-                        float px = ml + (float)i / (Consts.PATCHES.Length - 1) * pw;
+                        float px = ml + (float)Consts.PATCHES[i] / 100f * pw;
                         float py = mt + ph - (float)((clamped - yMin) / (yMax - yMin) * ph);
                         PointF cur = new PointF(px, py);
                         if (prev.HasValue) g.DrawLine(pen, prev.Value, cur);
@@ -873,7 +871,7 @@ namespace ICPlate2XTQC
         private TabPage BuildProfilesTab()
         {
             var page = new TabPage("Profil Bahan & Toleransi");
-            var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 260, BorderStyle = BorderStyle.FixedSingle };
+            var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 210, Panel1MinSize = 160, BorderStyle = BorderStyle.FixedSingle };
             lstProfiles = new ListBox { Dock = DockStyle.Fill };
             lstProfiles.SelectedIndexChanged += delegate
             {
@@ -901,22 +899,31 @@ namespace ICPlate2XTQC
             split.Panel1.Controls.Add(lstProfiles);
             split.Panel1.Controls.Add(leftBot);
 
-            var rTop = new Panel { Dock = DockStyle.Top, Height = 74 };
-            lblProfName = new Label { Text = "Nama:", Location = new Point(8, 12), AutoSize = true };
-            txtProfName = new TextBox { Location = new Point(54, 9), Width = 180 };
-            rTop.Controls.Add(new Label { Text = "PASS ±%:", Location = new Point(244, 12), AutoSize = true });
-            numPassTol = new NumericUpDown { Location = new Point(304, 9), Width = 62, DecimalPlaces = 1, Increment = 0.1M, Minimum = 0.1M, Maximum = 10M, Value = 1.0M };
-            rTop.Controls.Add(new Label { Text = "WARN ±%:", Location = new Point(376, 12), AutoSize = true });
-            numWarnTol = new NumericUpDown { Location = new Point(442, 9), Width = 62, DecimalPlaces = 1, Increment = 0.1M, Minimum = 0.1M, Maximum = 20M, Value = 2.0M };
-            btnUseP = new Button { Text = "Pakai di Job Aktif", Location = new Point(516, 8), Size = new Size(126, 26) };
-            btnDelP = new Button { Text = "Hapus Profil", Location = new Point(650, 8), Size = new Size(98, 26) };
+            var rTop = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(6, 6, 6, 6)
+            };
+            lblProfName = new Label { Text = "Nama:", AutoSize = true, Margin = new Padding(4, 7, 2, 4) };
+            txtProfName = new TextBox { Width = 160, Margin = new Padding(2, 4, 10, 4) };
+            var lblPassTol = new Label { Text = "PASS ±%:", AutoSize = true, Margin = new Padding(4, 7, 2, 4) };
+            numPassTol = new NumericUpDown { Width = 58, DecimalPlaces = 1, Increment = 0.1M, Minimum = 0.1M, Maximum = 10M, Value = 1.0M, Margin = new Padding(2, 4, 10, 4) };
+            var lblWarnTol = new Label { Text = "WARN ±%:", AutoSize = true, Margin = new Padding(4, 7, 2, 4) };
+            numWarnTol = new NumericUpDown { Width = 58, DecimalPlaces = 1, Increment = 0.1M, Minimum = 0.1M, Maximum = 20M, Value = 2.0M, Margin = new Padding(2, 4, 10, 4) };
+            btnUseP = new Button { Text = "Pakai di Job Aktif", Size = new Size(126, 26), Margin = new Padding(4, 3, 6, 4) };
+            btnDelP = new Button { Text = "Hapus Profil", Size = new Size(102, 26), Margin = new Padding(0, 3, 10, 4) };
 
-            lblProfCh = new Label { Text = "Channel:", Location = new Point(8, 44), AutoSize = true };
-            cmbProfCh = new ComboBox { Location = new Point(64, 41), Width = 60, DropDownStyle = ComboBoxStyle.DropDownList };
+            lblProfCh = new Label { Text = "Channel:", AutoSize = true, Margin = new Padding(4, 7, 2, 4) };
+            cmbProfCh = new ComboBox { Width = 56, DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(2, 4, 10, 4) };
             cmbProfCh.Items.AddRange(Consts.CHANNELS);
             cmbProfCh.SelectedIndex = 0;
-            btnCopyAll = new Button { Text = "Salin ke Semua CMYK", Location = new Point(136, 40), Size = new Size(150, 26) };
-            btnResetLin = new Button { Text = "Reset Channel ke Linear", Location = new Point(294, 40), Size = new Size(165, 26) };
+            btnCopyAll = new Button { Text = "Salin ke Semua CMYK", Size = new Size(146, 26), Margin = new Padding(2, 3, 6, 4) };
+            btnResetLin = new Button { Text = "Reset Channel ke Linear", Size = new Size(158, 26), Margin = new Padding(0, 3, 6, 4) };
+            rTop.Controls.AddRange(new Control[] { lblProfName, txtProfName, lblPassTol, numPassTol, lblWarnTol, numWarnTol, btnUseP, btnDelP, lblProfCh, cmbProfCh, btnCopyAll, btnResetLin });
 
             txtProfName.TextChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) { job.profiles[editProfIdx].name = txtProfName.Text; SaveGlobalProfiles(); MarkDirty(); } };
             numPassTol.ValueChanged += delegate { if (!suppressGridEvents && editProfIdx < job.profiles.Count) { job.profiles[editProfIdx].passTol = (double)numPassTol.Value; SaveGlobalProfiles(); MarkDirty(); } };
@@ -965,7 +972,7 @@ namespace ICPlate2XTQC
                 RefreshProfiles();
             };
 
-            rTop.Controls.AddRange(new Control[] { lblProfName, txtProfName, numPassTol, numWarnTol, btnUseP, btnDelP, lblProfCh, cmbProfCh, btnCopyAll, btnResetLin });
+
 
             dgvProfTargets = new DataGridView
             {
@@ -1320,7 +1327,7 @@ namespace ICPlate2XTQC
             tabSettings.Text = T("Pengaturan", "Settings");
 
             // Measure tab
-            grpMeta.Text = T("Data Job & Mesin", "Job & Machine Info");
+            grpMeta.Text = T("Data Job && Mesin", "Job && Machine Info");
             lblMetaJob.Text = T("Nama Job:", "Job Name:");
             lblMetaCode.Text = T("Kode Design:", "Design Code:");
             lblMetaDate.Text = T("Tanggal:", "Date:");
